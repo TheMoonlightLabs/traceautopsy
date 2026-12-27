@@ -1,0 +1,17 @@
+# TraceAutopsy
+
+> 100% client-side deterministic root-cause debugger for OpenAI, Anthropic, MCP & Pi JSONL agent traces, plus 1-line GitHub Action SARIF 2.1.0 CI gate and single-file Pi extension.
+
+## Primary Links
+- Live Client-Side Debugger: https://themoonlightlabs.github.io/traceautopsy/
+- GitHub Repository: https://github.com/TheMoonlightLabs/traceautopsy
+- Skill Spec: https://raw.githubusercontent.com/TheMoonlightLabs/traceautopsy/master/SKILL.md
+- Pi Extension: https://raw.githubusercontent.com/TheMoonlightLabs/traceautopsy/master/extensions/traceautopsy_guard.mjs
+
+## 6 Deterministic Detectors
+1. Agent loop storms
+2. Tool call cascades
+3. Token runaway hotspots
+4. Secret / PII exposure leaks
+5. Latency bottlenecks
+6. Indirect prompt injection
