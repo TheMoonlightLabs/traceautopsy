@@ -1,0 +1,25 @@
+name: "TraceAutopsy — Deterministic Agent & MCP Trace CI Gate"
+description: "Zero-SDK deterministic root-cause debugger for OpenAI, Anthropic, MCP & Pi JSONL traces with SARIF 2.1.0 CI export."
+inputs:
+  trace-file:
+    description: "Path to the JSONL or JSON array agent trace file"
+    required: true
+  strict:
+    description: "Fail CI on DEGRADED or CRITICAL verdict (default: false — fails only on CRITICAL)"
+    required: false
+    default: "false"
+  sarif-out:
+    description: "Optional output path to write SARIF 2.1.0 report for GitHub Code Scanning"
+    required: false
+    default: "traceautopsy.sarif"
+runs:
+  using: "composite"
+  steps:
+    - name: Run TraceAutopsy Deterministic Gate
+      shell: bash
+      run: |
+        FLAGS="--sarif"
+        if [ "${{ inputs.strict }}" = "true" ]; then
+          FLAGS="$FLAGS --strict"
+        fi
+        node "${{ github.action_path }}/bin/traceautopsy.mjs" "${{ inputs.trace-file }}" $FLAGS > "${{ inputs.sarif-out }}"
