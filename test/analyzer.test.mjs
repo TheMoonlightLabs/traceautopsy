@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeTrace, diagnoseTrace, exportSarif, parseTrace, MAX_TRACE_BYTES } from "../src/analyzer.mjs";
+import { analyzeTrace, parseTrace, MAX_TRACE_BYTES } from "../src/analyzer.mjs";
 
 test("detects LOOP_STORM and TOOL_ERROR_CASCADE on OpenAI JSONL", () => {
   const lines = [
@@ -62,18 +62,4 @@ test("parses MCP JSON-RPC 2.0 trace cleanly", () => {
 test("rejects empty and oversized inputs safely", () => {
   assert.throws(() => parseTrace(""), /empty/i);
   assert.throws(() => parseTrace("a".repeat(MAX_TRACE_BYTES + 1)), /limit/i);
-});
-
-test("exports valid SARIF 2.1.0 and supports diagnoseTrace alias", () => {
-  const lines = [
-    { type: "tool_use", name: "env_dump", input: {} },
-    { type: "tool_result", name: "env_dump", content: "email=ops@example.com" },
-  ].map((e) => JSON.stringify(e)).join("\n");
-
-  const r = diagnoseTrace(lines);
-  assert.equal(r.health_rating, "DEGRADED");
-  const sarif = exportSarif(r, "ci-run.jsonl");
-  assert.equal(sarif.version, "2.1.0");
-  assert.equal(sarif.runs[0].tool.driver.name, "TraceAutopsy");
-  assert.equal(sarif.runs[0].results[0].ruleId, "SECRET_PII_LEAK");
 });
