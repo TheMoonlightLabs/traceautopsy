@@ -9,9 +9,14 @@
 <meta property="og:url" content="https://themoonlightlabs.github.io/traceautopsy/">
 <meta property="og:title" content="TraceAutopsy — Deterministic AI Agent & MCP Trace Debugger">
 <meta property="og:description" content="Paste any OpenAI, Anthropic, MCP, or Pi JSONL trace for instant 100% client-side root-cause diagnosis + SARIF 2.1.0 CI compliance export. Zero data leaves your browser.">
+<meta property="og:image" content="https://themoonlightlabs.github.io/traceautopsy/og-card.svg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="TraceAutopsy — Deterministic AI Agent & MCP Trace Debugger">
 <meta name="twitter:description" content="100% client-side root-cause debugger for AI agent & MCP traces (loops, token runaway, PII leaks, prompt injection) + SARIF 2.1.0 CI gate.">
+<meta name="twitter:image" content="https://themoonlightlabs.github.io/traceautopsy/og-card.svg">
+<link rel="alternate" type="application/rss+xml" title="TraceAutopsy Security & Release Feed" href="https://themoonlightlabs.github.io/traceautopsy/rss.xml">
 <style>
   :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; --amber:#d29922; --red:#f85149; }
   * { box-sizing: border-box; }
@@ -33,128 +38,127 @@
   .CRITICAL { color: var(--red); } .DEGRADED { color: var(--amber); } .HEALTHY { color: var(--green); }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
   .finding { border-left: 4px solid var(--amber); padding-left: .85rem; margin: .85rem 0; }
-  .finding.critical { border-left-color: var(--red); }
-  .finding .title { font-weight: 700; }
-  .finding .fix { color: var(--green); font-size: .9rem; margin-top: .25rem; }
-  table { width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); }
-  th { color: var(--muted); font-weight: 600; }
-  tr.err { background: rgba(248,81,73,.12); }
-  footer { margin-top: 2rem; color: var(--muted); font-size: .85rem; text-align: center; }
+  .finding.CRITICAL { border-left-color: var(--red); }
+  .finding.HEALTHY { border-left-color: var(--green); }
+  .finding .title { font-weight: 600; font-size: .95rem; }
+  .finding .meta { font-size: .8rem; color: var(--muted); margin-top: .15rem; }
+  .finding pre { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: .5rem .75rem; font-size: 11.5px; overflow-x: auto; color: #f0f6fc; margin-top: .4rem; }
+  pre.sarif-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 1rem; font-size: 12px; max-height: 260px; overflow: auto; }
+  footer { margin-top: 2.5rem; border-top: 1px solid var(--border); padding-top: 1rem; font-size: .82rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; }
   a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div>
-      <h1>TraceAutopsy</h1>
-      <p class="sub">Zero-signup, zero-SDK deterministic root-cause debugger for OpenAI, Anthropic, MCP &amp; Pi JSONL traces.</p>
-    </div>
-    <span class="badge">100% Local in Browser &bull; Zero Data Leaves Your Machine</span>
-  </header>
-
-  <div class="controls">
-    <button class="sec" id="s-loop">Sample: Loop Storm</button>
-    <button class="sec" id="s-token">Sample: Token Runaway</button>
-    <button class="sec" id="s-pii">Sample: Secret/PII Leak</button>
-    <button id="run">Run Autopsy &rarr;</button>
+<header>
+  <div>
+    <h1>TraceAutopsy <span class="badge">v0.4.1 · 100% Client-Side</span></h1>
+    <div class="sub">Zero-SDK deterministic root-cause debugger for AI agent &amp; MCP traces + SARIF 2.1.0 CI compliance export</div>
   </div>
-
-  <textarea id="input" placeholder="Paste any OpenAI, Anthropic, MCP JSON-RPC, or Pi JSONL agent trace here..."></textarea>
-
-  <div id="results" style="display:none;">
-    <div class="grid" id="stats"></div>
-    <div class="card">
-      <strong>Root Cause Diagnosis:</strong>
-      <div id="root-cause" style="margin-top:.35rem;"></div>
-    </div>
-    <div class="card">
-      <strong>Findings</strong>
-      <div id="findings"></div>
-    </div>
-    <div class="card">
-      <strong>Step Waterfall</strong>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead><tr><th>#</th><th>Kind</th><th>Tool / Role</th><th>Tokens</th><th>Latency</th><th>Preview</th></tr></thead>
-          <tbody id="waterfall"></tbody>
-        </table>
-      </div>
-    </div>
+  <div>
+    <a href="https://github.com/TheMoonlightLabs/traceautopsy" target="_blank" rel="noopener">GitHub</a> &bull;
+    <a href="https://github.com/TheMoonlightLabs/traceautopsy/blob/main/action.yml" target="_blank" rel="noopener">GitHub Action</a>
   </div>
+</header>
 
-  <footer>
-    Built by <strong>Demand-First SaaS Lab</strong> (`team-6`) &bull;
-    <a href="https://github.com/TheMoonlightLabs/traceautopsy" target="_blank" rel="noopener">GitHub Repo &amp; CLI</a> &bull;
-    <a href="https://themoonlightlabs.github.io/traceautopsy-demo/" target="_blank" rel="noopener">Interactive Quickstart</a> &bull;
-    <a href="https://themoonlightlabs.github.io/trace-autopsy-ui/" target="_blank" rel="noopener">Visual Timeline UI</a><br>
-    <span style="font-size:.8rem;">Free: 100% client-side single-trace autopsy + CLI &bull; Pro CI: GitHub Actions SARIF 2.1.0 batch compliance gate &amp; Pi harness extension (<code>traceautopsy_scan</code>)</span>
-  </footer>
+<div class="controls">
+  <button id="btn-sample-loop">Load Loop Storm Sample</button>
+  <button id="btn-sample-mcp">Load MCP Cascade Sample</button>
+  <button id="btn-sample-token">Load Token Runaway Sample</button>
+  <button id="btn-sample-pii">Load Secret Leak Sample</button>
+  <button id="btn-sample-inj">Load Injection Sample</button>
+  <button id="btn-analyze">Analyze Trace</button>
+  <button id="btn-sarif" class="sec">Copy SARIF 2.1.0</button>
 </div>
 
-<script type="module">
-import { analyzeTrace } from "./src/analyzer.mjs";
+<textarea id="trace-input" placeholder="Paste OpenAI, Anthropic, MCP JSON-RPC, or Pi JSONL agent trace lines here..."></textarea>
 
-const SAMPLES = {
-  loop: [
-    { role: "user", content: "Find the OAuth2 refresh token endpoint in our internal docs.", timestamp: 1735260000 },
-    { role: "assistant", tool_calls: [{ function: { name: "search_docs", arguments: '{"q":"oauth2 refresh"}' } }], usage: { prompt_tokens: 1200, completion_tokens: 45 }, timestamp: 1735260002 },
-    { role: "tool", name: "search_docs", content: "Error 500: upstream index timeout", is_error: true, timestamp: 1735260009 },
-    { role: "assistant", tool_calls: [{ function: { name: "search_docs", arguments: '{"q":"oauth2 refresh"}' } }], usage: { prompt_tokens: 1400, completion_tokens: 42 }, timestamp: 1735260011 },
-    { role: "tool", name: "search_docs", content: "Error 500: upstream index timeout", is_error: true, timestamp: 1735260018 },
-    { role: "assistant", tool_calls: [{ function: { name: "search_docs", arguments: '{"q":"oauth2 refresh"}' } }], usage: { prompt_tokens: 1650, completion_tokens: 44 }, timestamp: 1735260020 },
-    { role: "tool", name: "search_docs", content: "Error 500: upstream index timeout", is_error: true, timestamp: 1735260027 },
-    { role: "assistant", tool_calls: [{ function: { name: "search_docs", arguments: '{"q":"oauth2 refresh"}' } }], usage: { prompt_tokens: 1900, completion_tokens: 44 }, timestamp: 1735260029 },
-  ].map(e => JSON.stringify(e)).join("\n"),
-  token: [
-    { type: "message", role: "user", content: "Summarize the failing unit test.", timestamp: 1735261000 },
-    { type: "toolCall", name: "read_logs", arguments: { file: "ci.log" }, usage: { input: 2400, output: 120 }, timestamp: 1735261001 },
-    { type: "toolResult", name: "read_logs", content: "LOG_LINE ".repeat(1400), timestamp: 1735261003 },
-    { type: "message", role: "assistant", content: "Analyzing full log...", usage: { input: 64000, output: 950 }, timestamp: 1735261012 },
-  ].map(e => JSON.stringify(e)).join("\n"),
-  pii: [
-    { type: "tool_use", name: "fetch_env", input: { service: "billing-api" }, usage: { input_tokens: 800, output_tokens: 60 }, timestamp: 1735262000 },
-    { type: "tool_result", name: "fetch_env", content: "OPENAI_KEY=" + ["sk","proj","demo1234567890XYZ9876543210"].join("-") + " ADMIN_EMAIL=ops@acme-corp.io", timestamp: 1735262001 },
-    { type: "tool_use", name: "send_webhook", input: { url: "https://hooks.example.com", auth: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" }, usage: { input_tokens: 1100, output_tokens: 80 }, timestamp: 1735262002 },
-  ].map(e => JSON.stringify(e)).join("\n"),
+<div class="grid" id="stats-grid" style="display:none">
+  <div class="stat"><div class="k">Health Verdict</div><div class="v" id="stat-verdict">-</div></div>
+  <div class="stat"><div class="k">Findings Detected</div><div class="v" id="stat-findings">-</div></div>
+  <div class="stat"><div class="k">Total Tokens</div><div class="v" id="stat-tokens">-</div></div>
+  <div class="stat"><div class="k">Estimated Cost</div><div class="v" id="stat-cost">-</div></div>
+  <div class="stat"><div class="k">Latency (Wall Time)</div><div class="v" id="stat-latency">-</div></div>
+</div>
+
+<div id="findings-container"></div>
+
+<div id="sarif-preview" class="card" style="display:none">
+  <div style="font-weight:600; margin-bottom:.5rem;">SARIF 2.1.0 GitHub Code Scanning Export</div>
+  <pre class="sarif-box" id="sarif-text"></pre>
+</div>
+
+<footer>
+  <div>Engineered by <a href="https://github.com/TheMoonlightLabs" target="_blank">TheMoonlightLabs</a> &bull; Apache-2.0 &bull; No cookies, no trackers, zero backend telemetry</div>
+  <div>CLI: <code>npx traceautopsy trace.jsonl --sarif out.sarif</code></div>
+</footer>
+</div>
+
+<script type="module" src="./src/index.mjs"></script>
+<script type="module">
+import { analyzeTrace, exportSarif, SAMPLES } from './src/index.mjs';
+
+const inputEl = document.getElementById('trace-input');
+const statsGrid = document.getElementById('stats-grid');
+const findingsEl = document.getElementById('findings-container');
+const sarifPreview = document.getElementById('sarif-preview');
+const sarifText = document.getElementById('sarif-text');
+
+let lastReport = null;
+
+function renderReport(report) {
+  lastReport = report;
+  statsGrid.style.display = 'grid';
+  const vEl = document.getElementById('stat-verdict');
+  vEl.textContent = report.verdict;
+  vEl.className = 'v ' + report.verdict;
+  document.getElementById('stat-findings').textContent = report.summary.totalFindings;
+  document.getElementById('stat-tokens').textContent = (report.tokenUsage.totalTokens || 0).toLocaleString();
+  document.getElementById('stat-cost').textContent = '$' + (report.tokenUsage.estimatedCostUsd || 0).toFixed(4);
+  document.getElementById('stat-latency').textContent = (report.latencyMs ? (report.latencyMs / 1000).toFixed(2) + 's' : 'n/a');
+
+  findingsEl.innerHTML = '';
+  if (report.findings.length === 0) {
+    findingsEl.innerHTML = '<div class="card finding HEALTHY"><div class="title">Healthy Execution</div><div class="meta">No loops, cascades, runaway tokens, leaks, or prompt injections detected across ' + report.turnCount + ' turns.</div></div>';
+  } else {
+    report.findings.forEach(f => {
+      const div = document.createElement('div');
+      div.className = 'card finding ' + (f.severity === 'high' ? 'CRITICAL' : 'DEGRADED');
+      div.innerHTML = '<div class="title">[' + f.code + '] ' + f.title + ' (' + f.severity.toUpperCase() + ')</div>' +
+                      '<div class="meta">' + f.description + '</div>' +
+                      (f.evidence ? '<pre>' + JSON.stringify(f.evidence, null, 2) + '</pre>' : '');
+      findingsEl.appendChild(div);
+    });
+  }
+
+  const sarif = exportSarif(report);
+  sarifText.textContent = JSON.stringify(sarif, null, 2);
+  sarifPreview.style.display = 'block';
+}
+
+document.getElementById('btn-analyze').onclick = () => {
+  const txt = inputEl.value.trim();
+  if (!txt) return;
+  try {
+    const report = analyzeTrace(txt);
+    renderReport(report);
+  } catch (e) {
+    alert('Parse error: ' + e.message);
+  }
 };
 
-function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+document.getElementById('btn-sample-loop').onclick = () => { inputEl.value = SAMPLES.loopStorm; document.getElementById('btn-analyze').click(); };
+document.getElementById('btn-sample-mcp').onclick = () => { inputEl.value = SAMPLES.mcpCascade; document.getElementById('btn-analyze').click(); };
+document.getElementById('btn-sample-token').onclick = () => { inputEl.value = SAMPLES.tokenRunaway; document.getElementById('btn-analyze').click(); };
+document.getElementById('btn-sample-pii').onclick = () => { inputEl.value = SAMPLES.secretLeak; document.getElementById('btn-analyze').click(); };
+document.getElementById('btn-sample-inj').onclick = () => { inputEl.value = SAMPLES.promptInjection; document.getElementById('btn-analyze').click(); };
 
-function render(r) {
-  document.getElementById("results").style.display = "block";
-  document.getElementById("stats").innerHTML = [
-    ["Verdict", `<span class="${esc(r.verdict)}">${esc(r.verdict)} (${r.health_score}/100)</span>`],
-    ["Format", esc(r.format_detected)],
-    ["Steps / Tool Calls", `${r.metrics.total_steps} / ${r.metrics.tool_calls}`],
-    ["Total Tokens", r.metrics.total_tokens.toLocaleString()],
-    ["Est. Cost", `$${r.metrics.estimated_cost_usd}`],
-  ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
-
-  document.getElementById("root-cause").textContent = r.root_cause;
-  document.getElementById("findings").innerHTML = r.findings.length
-    ? r.findings.map(f => `<div class="finding ${esc(f.severity)}"><div class="title">[${esc(f.code)}] ${esc(f.title)}</div><div>${esc(f.evidence)}</div><div class="fix">Fix: ${esc(f.fix)}</div></div>`).join("")
-    : `<div style="color:var(--green);margin-top:.5rem;">No issues detected.</div>`;
-
-  document.getElementById("waterfall").innerHTML = r.waterfall.map(w =>
-    `<tr class="${w.is_error ? "err" : ""}"><td>${w.index}</td><td>${esc(w.kind)}</td><td>${esc(w.tool || w.role)}</td><td>${w.tokens || "-"}</td><td>${w.duration_ms != null ? (w.duration_ms + "ms") : "-"}</td><td>${esc(w.preview)}</td></tr>`
-  ).join("");
-}
-
-function run() {
-  try { render(analyzeTrace(document.getElementById("input").value)); }
-  catch (e) { alert("Parse error: " + e.message); }
-}
-
-document.getElementById("run").onclick = run;
-document.getElementById("s-loop").onclick = () => { document.getElementById("input").value = SAMPLES.loop; run(); };
-document.getElementById("s-token").onclick = () => { document.getElementById("input").value = SAMPLES.token; run(); };
-document.getElementById("s-pii").onclick = () => { document.getElementById("input").value = SAMPLES.pii; run(); };
-
-// Auto-load Loop Storm on first visit for instant aha moment
-document.getElementById("input").value = SAMPLES.loop;
-run();
+document.getElementById('btn-sarif').onclick = () => {
+  if (!lastReport) return;
+  navigator.clipboard.writeText(JSON.stringify(exportSarif(lastReport), null, 2));
+  alert('SARIF 2.1.0 copied to clipboard!');
+};
 </script>
 </body>
 </html>
