@@ -1,7 +1,7 @@
 // TraceAutopsy — Deterministic AI Agent & MCP Trace Root-Cause Analyzer
 // Zero dependencies. Runs in Node.js, Cloudflare Workers, and Browsers.
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export const MAX_TRACE_BYTES = 512 * 1024; // 512 KiB safety bound
 
 const SECRET_PATTERNS = [
@@ -338,6 +338,7 @@ export function analyzeTrace(rawInput) {
     version: VERSION,
     format_detected: format,
     verdict,
+    health_rating: verdict === "CRITICAL" ? "FATAL_RISK" : verdict,
     health_score: score,
     root_cause,
     metrics: {
@@ -362,5 +363,42 @@ export function analyzeTrace(rawInput) {
       duration_ms: s.durationMs,
       preview: (s.content || "").slice(0, 120),
     })),
+  };
+}
+
+export const diagnoseTrace = analyzeTrace;
+
+/**
+ * Export an Autopsy Report as SARIF 2.1.0 for GitHub Code Scanning & CI pipelines.
+ */
+export function exportSarif(report, artifactUri = "agent-trace.jsonl") {
+  const levelMap = { critical: "error", high: "error", medium: "warning", low: "note" };
+  return {
+    version: "2.1.0",
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: "TraceAutopsy",
+            version: VERSION,
+            informationUri: "https://themoonlightlabs.github.io/traceautopsy/",
+          },
+        },
+        results: (report.findings || []).map((f) => ({
+          ruleId: f.code,
+          level: levelMap[f.severity] || "warning",
+          message: { text: `${f.title}. ${f.evidence} Fix: ${f.fix}` },
+          locations: [
+            {
+              physicalLocation: {
+                artifactLocation: { uri: artifactUri },
+                region: { startLine: ((f.step_indices && f.step_indices[0]) || 0) + 1 },
+              },
+            },
+          ],
+        })),
+      },
+    ],
   };
 }
