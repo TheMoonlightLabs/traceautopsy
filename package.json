@@ -1,0 +1,14 @@
+{
+  "name": "traceautopsy",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Zero-signup, zero-SDK deterministic root-cause debugger for AI agent & MCP JSONL traces.",
+  "main": "src/analyzer.mjs",
+  "bin": {
+    "traceautopsy": "bin/traceautopsy.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/analyzer.test.mjs"
+  },
+  "license": "MIT"
+}
