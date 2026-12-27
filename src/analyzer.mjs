@@ -1,16 +1,16 @@
 // TraceAutopsy — Deterministic AI Agent & MCP Trace Root-Cause Analyzer
 // Zero dependencies. Runs in Node.js, Cloudflare Workers, and Browsers.
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.1.0";
 export const MAX_TRACE_BYTES = 512 * 1024; // 512 KiB safety bound
 
 const SECRET_PATTERNS = [
-  { name: "OpenAI API Key", regex: /\bsk-[A-Za-z0-9_-]{20,}\b/g },
-  { name: "GitHub PAT", regex: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/g },
-  { name: "AWS Access Key", regex: /\bAKIA[0-9A-Z]{16}\b/g },
-  { name: "Bearer Token", regex: /\bBearer\s+[A-Za-z0-9._-]{20,}\b/gi },
-  { name: "Private Key Block", regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
-  { name: "Email Address", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g },
+  { name: "OpenAI API Key", hint: "sk-", regex: /\bsk-[A-Za-z0-9_-]{20,}\b/ },
+  { name: "GitHub PAT", hint: "gh", regex: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
+  { name: "AWS Access Key", hint: "AKIA", regex: /\bAKIA[0-9A-Z]{16}\b/ },
+  { name: "Bearer Token", hint: null, regex: /\bBearer\s+[A-Za-z0-9._-]{20,}\b/i },
+  { name: "Private Key Block", hint: "-----BEGIN ", regex: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+  { name: "Email Address", hint: "@", regex: /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/ },
 ];
 
 function redactValue(str) {
@@ -275,12 +275,15 @@ export function analyzeTrace(rawInput) {
     });
   }
 
-  // 4. SECRET_PII_LEAK detector
+  // 4. SECRET_PII_LEAK detector (SIMD-friendly literal pre-filters before regex)
   const leaks = [];
-  for (const s of steps) {
-    const hay = `${s.content || ""}`;
-    for (const pat of SECRET_PATTERNS) {
-      pat.regex.lastIndex = 0;
+  for (let i = 0; i < steps.length; i++) {
+    const s = steps[i];
+    const hay = s.content;
+    if (!hay) continue;
+    for (let p = 0; p < SECRET_PATTERNS.length; p++) {
+      const pat = SECRET_PATTERNS[p];
+      if (pat.hint !== null && !hay.includes(pat.hint)) continue;
       const m = pat.regex.exec(hay);
       if (m) {
         leaks.push({ step: s.index, type: pat.name, sample: redactValue(m[0]) });
@@ -338,7 +341,6 @@ export function analyzeTrace(rawInput) {
     version: VERSION,
     format_detected: format,
     verdict,
-    health_rating: verdict === "CRITICAL" ? "FATAL_RISK" : verdict,
     health_score: score,
     root_cause,
     metrics: {
@@ -363,42 +365,5 @@ export function analyzeTrace(rawInput) {
       duration_ms: s.durationMs,
       preview: (s.content || "").slice(0, 120),
     })),
-  };
-}
-
-export const diagnoseTrace = analyzeTrace;
-
-/**
- * Export an Autopsy Report as SARIF 2.1.0 for GitHub Code Scanning & CI pipelines.
- */
-export function exportSarif(report, artifactUri = "agent-trace.jsonl") {
-  const levelMap = { critical: "error", high: "error", medium: "warning", low: "note" };
-  return {
-    version: "2.1.0",
-    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
-    runs: [
-      {
-        tool: {
-          driver: {
-            name: "TraceAutopsy",
-            version: VERSION,
-            informationUri: "https://themoonlightlabs.github.io/traceautopsy/",
-          },
-        },
-        results: (report.findings || []).map((f) => ({
-          ruleId: f.code,
-          level: levelMap[f.severity] || "warning",
-          message: { text: `${f.title}. ${f.evidence} Fix: ${f.fix}` },
-          locations: [
-            {
-              physicalLocation: {
-                artifactLocation: { uri: artifactUri },
-                region: { startLine: ((f.step_indices && f.step_indices[0]) || 0) + 1 },
-              },
-            },
-          ],
-        })),
-      },
-    ],
   };
 }
