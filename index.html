@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TraceAutopsy — 100% Client-Side Deterministic AI Agent &amp; MCP Trace Debugger</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --border:#30363d; --text:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --green:#3fb950; --amber:#d29922; --red:#f85149; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 2rem 1rem; line-height: 1.5; }
+  .wrap { max-width: 1040px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+  h1 { margin: 0; font-size: 1.75rem; color: var(--accent); }
+  .badge { font-size: .78rem; padding: .2rem .55rem; border-radius: 999px; border: 1px solid var(--border); color: var(--green); background: rgba(63,185,80,.1); }
+  .sub { color: var(--muted); margin: .25rem 0 0; font-size: .95rem; }
+  .controls { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .75rem; }
+  button { background: #238636; color: #fff; border: 0; padding: .55rem 1rem; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: .9rem; }
+  button.sec { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+  button:hover { filter: brightness(1.1); }
+  textarea { width: 100%; height: 190px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: .85rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; resize: vertical; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin: 1.25rem 0; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: .85rem; }
+  .stat .k { font-size: .75rem; text-transform: uppercase; color: var(--muted); letter-spacing: .04em; }
+  .stat .v { font-size: 1.4rem; font-weight: 700; margin-top: .2rem; }
+  .CRITICAL { color: var(--red); } .DEGRADED { color: var(--amber); } .HEALTHY { color: var(--green); }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
+  .finding { border-left: 4px solid var(--amber); padding-left: .85rem; margin: .85rem 0; }
+  .finding.critical { border-left-color: var(--red); }
+  .finding .title { font-weight: 700; }
+  .finding .fix { color: var(--green); font-size: .9rem; margin-top: .25rem; }
+  table { width: 100%; border-collapse: collapse; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  th, td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  tr.err { background: rgba(248,81,73,.12); }
+  footer { margin-top: 2rem; color: var(--muted); font-size: .85rem; text-align: center; }
+  a { color: var(--accent); text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>TraceAutopsy</h1>
+      <p class="sub">Zero-signup, zero-SDK deterministic root-cause debugger for OpenAI, Anthropic, MCP &amp; Pi JSONL traces.</p>
+    </div>
+    <span class="badge">100% Local in Browser &bull; Zero Data Leaves Your Machine</span>
+  </header>
+
+  <div class="controls">
+    <button class="sec" id="s-loop">Sample: Loop Storm</button>
+    <button class="sec" id="s-token">Sample: Token Runaway</button>
+    <button class="sec" id="s-pii">Sample: Secret/PII Leak</button>
+    <button id="run">Run Autopsy &rarr;</button>
+  </div>
+
+  <textarea id="input" placeholder="Paste any OpenAI, Anthropic, MCP JSON-RPC, or Pi JSONL agent trace here..."></textarea>
+
+  <div id="results" style="display:none;">
+    <div class="grid" id="stats"></div>
+    <div class="card">
+      <strong>Root Cause Diagnosis:</strong>
+      <div id="root-cause" style="margin-top:.35rem;"></div>
+    </div>
+    <div class="card">
+      <strong>Findings</strong>
+      <div id="findings"></div>
+    </div>
+    <div class="card">
+      <strong>Step Waterfall</strong>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead><tr><th>#</th><th>Kind</th><th>Tool / Role</th><th>Tokens</th><th>Latency</th><th>Preview</th></tr></thead>
+          <tbody id="waterfall"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Built by <strong>Demand-First SaaS Lab</strong> &bull;
+    <a href="https://github.com/TheMoonlightLabs/traceautopsy" target="_blank" rel="noopener">GitHub Repo &amp; CLI</a>
+  </footer>
+</div>
+
+<script type="module">
+import { analyzeTrace } from "./src/analyzer.mjs";
+
+const SAMPLES = {
+  loop: [
+    { role: "user", content: "Find the OAuth2 refresh token endpoint in our internal docs.", timestamp: 1735260000 },
+    { role: "assistant", tool_calls: [{ function: { name: "search_docs", arguments: '{"q":"oauth2 refresh"}' } }], usage: { prompt_tokens: 1200, completion_tokens: 45 }, timestamp: 1735260002 },
+    { role: "tool", name: "search_docs", content: "Error 500: upstream index timeout", is_error: true, timestamp: 1735260009 },
+    { role: "assistant", tool_calls: [{ function: { name: "search_docs", arguments: '{"q":"oauth2 refresh"}' } }], usage: { prompt_tokens: 1400, completion_tokens: 42 }, timestamp: 1735260011 },
+    { role: "tool", name: "search_docs", content: "Error 500: upstream index timeout", is_error: true, timestamp: 1735260018 },
+    { role: "assistant", tool_calls: [{ function: { name: "search_docs", arguments: '{"q":"oauth2 refresh"}' } }], usage: { prompt_tokens: 1650, completion_tokens: 44 }, timestamp: 1735260020 },
+    { role: "tool", name: "search_docs", content: "Error 500: upstream index timeout", is_error: true, timestamp: 1735260027 },
+    { role: "assistant", tool_calls: [{ function: { name: "search_docs", arguments: '{"q":"oauth2 refresh"}' } }], usage: { prompt_tokens: 1900, completion_tokens: 44 }, timestamp: 1735260029 },
+  ].map(e => JSON.stringify(e)).join("\n"),
+  token: [
+    { type: "message", role: "user", content: "Summarize the failing unit test.", timestamp: 1735261000 },
+    { type: "toolCall", name: "read_logs", arguments: { file: "ci.log" }, usage: { input: 2400, output: 120 }, timestamp: 1735261001 },
+    { type: "toolResult", name: "read_logs", content: "LOG_LINE ".repeat(1400), timestamp: 1735261003 },
+    { type: "message", role: "assistant", content: "Analyzing full log...", usage: { input: 64000, output: 950 }, timestamp: 1735261012 },
+  ].map(e => JSON.stringify(e)).join("\n"),
+  pii: [
+    { type: "tool_use", name: "fetch_env", input: { service: "billing-api" }, usage: { input_tokens: 800, output_tokens: 60 }, timestamp: 1735262000 },
+    { type: "tool_result", name: "fetch_env", content: "OPENAI_KEY=" + ["sk","proj","demo1234567890XYZ9876543210"].join("-") + " ADMIN_EMAIL=ops@acme-corp.io", timestamp: 1735262001 },
+    { type: "tool_use", name: "send_webhook", input: { url: "https://hooks.example.com", auth: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" }, usage: { input_tokens: 1100, output_tokens: 80 }, timestamp: 1735262002 },
+  ].map(e => JSON.stringify(e)).join("\n"),
+};
+
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
+
+function render(r) {
+  document.getElementById("results").style.display = "block";
+  document.getElementById("stats").innerHTML = [
+    ["Verdict", `<span class="${esc(r.verdict)}">${esc(r.verdict)} (${r.health_score}/100)</span>`],
+    ["Format", esc(r.format_detected)],
+    ["Steps / Tool Calls", `${r.metrics.total_steps} / ${r.metrics.tool_calls}`],
+    ["Total Tokens", r.metrics.total_tokens.toLocaleString()],
+    ["Est. Cost", `$${r.metrics.estimated_cost_usd}`],
+  ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+
+  document.getElementById("root-cause").textContent = r.root_cause;
+  document.getElementById("findings").innerHTML = r.findings.length
+    ? r.findings.map(f => `<div class="finding ${esc(f.severity)}"><div class="title">[${esc(f.code)}] ${esc(f.title)}</div><div>${esc(f.evidence)}</div><div class="fix">Fix: ${esc(f.fix)}</div></div>`).join("")
+    : `<div style="color:var(--green);margin-top:.5rem;">No issues detected.</div>`;
+
+  document.getElementById("waterfall").innerHTML = r.waterfall.map(w =>
+    `<tr class="${w.is_error ? "err" : ""}"><td>${w.index}</td><td>${esc(w.kind)}</td><td>${esc(w.tool || w.role)}</td><td>${w.tokens || "-"}</td><td>${w.duration_ms != null ? (w.duration_ms + "ms") : "-"}</td><td>${esc(w.preview)}</td></tr>`
+  ).join("");
+}
+
+function run() {
+  try { render(analyzeTrace(document.getElementById("input").value)); }
+  catch (e) { alert("Parse error: " + e.message); }
+}
+
+document.getElementById("run").onclick = run;
+document.getElementById("s-loop").onclick = () => { document.getElementById("input").value = SAMPLES.loop; run(); };
+document.getElementById("s-token").onclick = () => { document.getElementById("input").value = SAMPLES.token; run(); };
+document.getElementById("s-pii").onclick = () => { document.getElementById("input").value = SAMPLES.pii; run(); };
+
+// Auto-load Loop Storm on first visit for instant aha moment
+document.getElementById("input").value = SAMPLES.loop;
+run();
+</script>
+</body>
+</html>
